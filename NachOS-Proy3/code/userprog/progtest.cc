@@ -33,9 +33,9 @@ StartProcess(const char *filename)
     }
 
     currentThread->space = new AddrSpace(executable);    
-
+#ifndef VM
     delete executable;			// close file
-
+#endif
     currentThread->space->InitRegisters();		// set the initial register values
     currentThread->space->RestoreState();		// load page table register
 

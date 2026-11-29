@@ -35,6 +35,16 @@ SynchDisk   *synchDisk;
 #ifdef USER_PROGRAM	// requires either FILESYS or FILESYS_STUB
 Machine *machine;	// user program memory and registers
 EntranceProcess tableProcess[MAX_PROCESS];
+
+#ifdef VM
+EntradaMarco tabla_marcos[NumPhysPages];
+int reloj_marcos = 0;
+BitMap *bitmap_swap = NULL;
+OpenFile *archivo_swap = NULL;
+int fallos_tlb = 0;
+int swap_pos_max = -1;
+#endif
+
 #endif
 
 #ifdef NETWORK
@@ -82,8 +92,7 @@ TimerInterruptHandler(void* dummy)
 //	"argv" is an array of strings, one for each command line argument
 //		ex: "nachos -d +" -> argv = {"nachos", "-d", "+"}
 //----------------------------------------------------------------------
-void
-Initialize(int argc, char **argv)
+void Initialize(int argc, char **argv)
 {
     int argCount;
     const char* debugArgs = "";
@@ -187,6 +196,17 @@ Initialize(int argc, char **argv)
 
 #ifdef FILESYS_NEEDED
     fileSystem = new FileSystem(format);
+
+#ifdef VM
+    for (int i = 0; i < NumPhysPages; i++) {
+        tabla_marcos[i].dueno = NULL;
+        tabla_marcos[i].vpn = -1;
+    }
+    bitmap_swap = new BitMap(PAGINAS_SWAP);
+    fileSystem->Create(NOMBRE_SWAP, PAGINAS_SWAP * PageSize);
+    archivo_swap = fileSystem->Open(NOMBRE_SWAP);
+    ASSERT(archivo_swap != NULL);
+#endif
 #endif
 
 #ifdef NETWORK
@@ -198,8 +218,7 @@ Initialize(int argc, char **argv)
 // Cleanup
 // 	Nachos is halting.  De-allocate global data structures.
 //----------------------------------------------------------------------
-void
-Cleanup()
+void Cleanup()
 {
 
     printf("\nCleaning up...\n");
@@ -218,6 +237,17 @@ Cleanup()
 
 #ifdef FILESYS_NEEDED
     delete fileSystem;
+
+#ifdef VM
+    printf("PageFaultException (fallos de TLB): %d\n", fallos_tlb);
+    printf("Maxima posicion del SWAP ocupada: %d\n", swap_pos_max);
+
+    delete archivo_swap;
+    archivo_swap = NULL;
+    delete bitmap_swap;
+    bitmap_swap = NULL;
+    fileSystem->Remove(NOMBRE_SWAP);
+#endif
 #endif
 
 #ifdef FILESYS

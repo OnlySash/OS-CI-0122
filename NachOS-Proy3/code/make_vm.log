@@ -1,0 +1,2 @@
+g++ -g -Wall -Wshadow -I../filesys -I../bin -I../vm -I../userprog -I../threads -I../machine -DUSER_PROGRAM  -DFILESYS_NEEDED -DFILESYS_STUB -DVM -DUSE_TLB -DHOST_x86_64 -DHOST_LINUX -DCHANGED -c ../userprog/exception.cc
+g++ main.o scheduler.o synch.o system.o thread.o utility.o threadtest.o interrupt.o stats.o sysdep.o timer.o preemptive.o diningph.o addrspace.o bitmap.o exception.o progtest.o console.o machine.o mipssim.o translate.o  switch.o  -o nachos

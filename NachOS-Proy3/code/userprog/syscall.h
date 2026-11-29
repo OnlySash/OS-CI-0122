@@ -59,14 +59,14 @@
 #define SC_Accept	34
 #define SC_Shutdown	35
 
-#define SC_MsgGet 100
-#define SC_MsgCtl 101
-#define SC_MsgRecv 102
-#define SC_MsgSend 103
-
 #define SC_User		0x0bcc
 #define SC_Base		032215
 #define SC_Ver		"2026-2"
+
+#define SC_MsgGet    100
+#define SC_MsgCtl    101
+#define SC_MsgRecv   102
+#define SC_MsgSend   103
 
 #ifndef IN_ASM
 
@@ -239,31 +239,6 @@ int Accept( Socket_t SockId );
 
 /* Shutdowns a socket connection, mode indicates Read, Write, ReadWrite */
 int Shutdown( Socket_t SockId, int mode );
-
-
-#ifdef USER_PROGRAM
-/* Kernel (compilado para Linux): tipos reales del anfitrión */
-#include <sys/types.h>
-#include <sys/ipc.h>
-#include <sys/msg.h>
-#else
-// Programas de usuario (compilados para MIPS): mips-gcc no tiene esos headers 
-typedef int key_t;
-typedef unsigned int size_t;
-struct msqid_ds;
-struct msgbuf {
-    long mtype;
-    char mtext[1];
-};
-#define IPC_CREAT  01000
-#define IPC_NOWAIT 04000
-#define IPC_RMID   0
-#endif
-
-int MsgGet( key_t key, int msgflg );
-int MsgCtl( int msqid, int cmd, struct msqid_ds *buf );
-int MsgRecv( int msqid, struct msgbuf *msgp, size_t msgsz, long msgtyp, int msgflg );
-int MsgSend( int msqid, const struct msgbuf *msgp, size_t msgsz, int msgflg );
 
 #endif /* IN_ASM */
 

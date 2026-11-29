@@ -44,6 +44,27 @@ struct EntranceProcess {
     Semaphore *finished;
 };
 extern EntranceProcess tableProcess[MAX_PROCESS];
+
+#ifdef VM
+class AddrSpace;
+
+struct EntradaMarco {            // quién usa cada marco físico
+    AddrSpace *dueno;            // NULL si el marco está libre
+    int vpn;                     // página virtual que contiene
+};
+
+#define NOMBRE_SWAP "SWAP"
+#define PAGINAS_SWAP 1024        // capacidad del swap, en páginas
+
+extern EntradaMarco tabla_marcos[NumPhysPages];
+extern int reloj_marcos;         // manecilla del reloj de marcos
+extern BitMap *bitmap_swap;      // posiciones libres del swap
+extern OpenFile *archivo_swap;   // archivo de swap
+extern int fallos_tlb;
+extern int swap_pos_max;
+
+#endif
+
 #endif
 
 #ifdef FILESYS_NEEDED 		// FILESYS or FILESYS_STUB 

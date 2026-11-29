@@ -37,6 +37,28 @@
 #include <unistd.h>
 #include <stdio.h>
 #include <string.h>
+#include <sys/types.h>
+#include <sys/ipc.h>
+#include <sys/msg.h>
+
+//Limitar el numero de intentos en lectura o escritura de memoria
+#define INTENTOS_MEM 3   
+
+static bool leer_mem(int direccion, int tamano, int *valor)
+{
+    for (int i = 0; i < INTENTOS_MEM; i++)
+        if (machine->ReadMem(direccion, tamano, valor))
+            return true;
+    return false;
+}
+
+static bool escribir_mem(int direccion, int tamano, int valor)
+{
+    for (int i = 0; i < INTENTOS_MEM; i++)
+        if (machine->WriteMem(direccion, tamano, valor))
+            return true;
+    return false;
+}
 
 // Sin esto el programa repite el mismo syscall para siempre
 static void runPC()
@@ -51,7 +73,7 @@ static bool copyCharUser(int direccion, char *destino, int maximo)
 {
     int valor;
     for (int i = 0; i < maximo - 1; i++) {
-        if (!machine->ReadMem(direccion + i, 1, &valor))
+        if (!leer_mem(direccion + i, 1, &valor))
             return false;
         destino[i] = (char)valor;
         if (destino[i] == '\0')
@@ -65,7 +87,7 @@ static bool copyFromUser(int direccion, char *destino, int cantidad)
 {
     int valor;
     for (int i = 0; i < cantidad; i++) {
-        if (!machine->ReadMem(direccion + i, 1, &valor))
+        if (!leer_mem(direccion + i, 1, &valor))
             return false;
         destino[i] = (char)valor;
     }
@@ -75,7 +97,7 @@ static bool copyFromUser(int direccion, char *destino, int cantidad)
 static bool copyToUser (int direccion, const char *origen, int cantidad)
 {
     for (int i = 0; i < cantidad; i++)
-        if (!machine->WriteMem(direccion + i, 1, (int)(unsigned char)origen[i]))
+        if (!escribir_mem(direccion + i, 1, (int)(unsigned char)origen[i]))
             return false;
     return true;
 }
@@ -138,6 +160,7 @@ void NachOS_Halt() {		// System call 0
  */
 void NachOS_Exit() {		// System call 1
     int estatus = machine->ReadRegister(4);
+    DEBUG('e', "Exit status: %d\n", estatus);
     int pid = currentThread->pid;
 
     if (pid > 0 && pid < MAX_PROCESS && tableProcess[pid].used) {
@@ -168,7 +191,11 @@ void NachOS_Exec() {		// System call 2
                 thread->space = new AddrSpace(excec);
                 thread->Fork(excecProcess, NULL);
             }
+#ifdef VM
+            if (pid == -1) delete excec;   // si hubo proceso, lo cierra el AddrSpace
+#else
             delete excec;
+#endif
         }
     }
     machine->WriteRegister(2, pid);
@@ -474,7 +501,7 @@ void NachOS_MsgSend() {
     int resultado = -1, tipo;
 
     char *buffer = new char[sizeof(long) + tamano];
-    if (machine->ReadMem(direccion, 4, &tipo) &&
+    if (leer_mem(direccion, 4, &tipo) &&
         copyFromUser(direccion + 4, buffer + sizeof(long), tamano)) {
         *(long *)buffer = tipo;
         resultado = msgsnd(id, buffer, tamano, flags);
@@ -490,11 +517,11 @@ void NachOS_MsgRecv() {
     long tipo_pedido = (int)machine->ReadRegister(7);
     int flags = 0, resultado = -1;
 
-    machine->ReadMem(machine->ReadRegister(StackReg) + 16, 4, &flags);
+    leer_mem(machine->ReadRegister(StackReg) + 16, 4, &flags);
 
     char *buffer = new char[sizeof(long) + tamano];
     int n = msgrcv(id, buffer, tamano, tipo_pedido, flags);
-    if (n >= 0 && machine->WriteMem(direccion, 4, (int)*(long *)buffer) &&
+    if (n >= 0 && escribir_mem(direccion, 4, (int)*(long *)buffer) &&
         copyToUser(direccion + 4, buffer + sizeof(long), n))
         resultado = n;
     delete [] buffer;
@@ -528,7 +555,11 @@ void NachOS_MsgRecv() {
 void
 ExceptionHandler(ExceptionType which)
 {
-    int type = machine->ReadRegister(2) - SC_User;
+    //int type = machine->ReadRegister(2);
+    int numero_syscall = machine->ReadRegister(2);
+    // test/ suma SC_User; los .lab usan el número plano
+    int type = (numero_syscall >= SC_User) ? numero_syscall - SC_User
+                                            : numero_syscall;
 
     switch ( which ) {
 
@@ -653,7 +684,15 @@ ExceptionHandler(ExceptionType which)
           break;
 
        case PageFaultException: {
+#ifdef VM
+        fallos_tlb++;
+        int direccion_fallida = machine->ReadRegister(BadVAddrReg);
+        currentThread->space->atender_falta_pagina(
+            (unsigned int) direccion_fallida / PageSize);
+        return;        // sin runPC(): la instrucción se repite
+#else
           break;
+#endif
        }
 
        case ReadOnlyException:

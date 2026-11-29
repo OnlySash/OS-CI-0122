@@ -15,6 +15,7 @@
 #ifndef ADDRSPACE_H
 #define ADDRSPACE_H
 
+#include "noff.h"
 #include "copyright.h"
 #include "filesys.h"
 
@@ -52,12 +53,24 @@ class AddrSpace {
     void RestoreState();		// info on a context switch 
     TableFiles *table;
 
+    bool atender_falta_pagina(unsigned int vpn);
+
   private:
     TranslationEntry *pageTable;	// Assume linear page table translation
 					// for now!
     unsigned int numPages;		// Number of pages in the virtual 
 					// address space
     void charge_segment(OpenFile *executable, int virtual_addr,int size, int in_file_addr);
+    
+    OpenFile *archivo_ejecutable;                 
+    NoffHeader noff_header;
+    void cargar_pagina(unsigned int vpn, int marco);
+    void poner_en_tlb(unsigned int vpn);              
+    void vaciar_tlb(bool guardar_bits);  
+
+    int *pos_swap;                        
+    int obtener_marco();                   
+    void expulsar_pagina(int vpn, int marco);
 };
 
 #endif // ADDRSPACE_H
