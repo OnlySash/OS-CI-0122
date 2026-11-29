@@ -62,6 +62,8 @@ extern BitMap *bitmap_swap;      // posiciones libres del swap
 extern OpenFile *archivo_swap;   // archivo de swap
 extern int fallos_tlb;
 extern int swap_pos_max;
+class Lock;
+extern Lock *cerrojo_vm;
 
 #endif
 

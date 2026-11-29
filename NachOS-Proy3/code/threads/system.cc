@@ -43,6 +43,7 @@ BitMap *bitmap_swap = NULL;
 OpenFile *archivo_swap = NULL;
 int fallos_tlb = 0;
 int swap_pos_max = -1;
+Lock *cerrojo_vm = NULL;
 #endif
 
 #endif
@@ -206,6 +207,7 @@ void Initialize(int argc, char **argv)
     fileSystem->Create(NOMBRE_SWAP, PAGINAS_SWAP * PageSize);
     archivo_swap = fileSystem->Open(NOMBRE_SWAP);
     ASSERT(archivo_swap != NULL);
+    cerrojo_vm = new Lock("cerrojo_vm");
 #endif
 #endif
 
@@ -260,7 +262,8 @@ void Cleanup()
 //
     delete stats;
 
-    delete currentThread;
+    if (strncmp(currentThread->getName(), "main", 4) == 0)
+        delete currentThread;
 
     Exit(0);
 }

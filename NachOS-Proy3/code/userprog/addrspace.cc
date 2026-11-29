@@ -19,10 +19,18 @@
 
 #include "copyright.h"
 #include "system.h"
+#include "synch.h"
 #include "addrspace.h"
 // "noff.h" ya lo incluye addrspace.h. Si noff.h tiene guardas de inclusión
 // (#ifndef NOFF_H) se puede volver a incluir sin problema; si no, dejarlo fuera.
 #include "machine.h"
+
+#ifdef VM
+struct guarda_cerrojo_vm {
+    guarda_cerrojo_vm()  { cerrojo_vm->Acquire(); }
+    ~guarda_cerrojo_vm() { cerrojo_vm->Release(); }
+};
+#endif
 
 //----------------------------------------------------------------------
 // SwapHeader
@@ -153,6 +161,9 @@ AddrSpace::AddrSpace(OpenFile *executable)
 
 AddrSpace::~AddrSpace()
 {
+#ifdef VM
+    guarda_cerrojo_vm guarda;
+#endif
         if (machine != NULL && machine->bitmap_marc != NULL) {
         for (unsigned int i = 0; i < numPages; i++) {
 #ifdef VM
@@ -479,6 +490,7 @@ int AddrSpace::obtener_marco()
 
 bool AddrSpace::atender_falta_pagina(unsigned int vpn)
 {
+    guarda_cerrojo_vm guarda;
     ASSERT(machine->tlb != NULL);
 
     if (vpn >= numPages) {      // con TLB, Translate no revisa este caso
